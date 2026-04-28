@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+import argparse
+import datetime
+from scapy.all import sniff, Ether, IP, ICMP
+from protocolos.icmp import *
+
+
+# -----------------------------
+#   ARGUMENTOS
+# -----------------------------
+def parse_args():
+    parser = argparse.ArgumentParser(description="Sniffer simples com struct para ICMP.")
+    parser.add_argument("--live", action="store_true", help="Mostra pacotes em tempo real")
+    parser.add_argument("--log", action="store_true", help="Guarda pacotes em log.txt")
+    parser.add_argument("--livelog", action="store_true", help="Guarda pacotes em log.txt e mostra em tempo real")
+    return parser.parse_args()
+
+
+# -----------------------------
+#   FUNÇÕES AUXILIARES
+# -----------------------------
+def identificar_protocolo(pkt):
+    if ICMP in pkt:
+        return "ICMP"
+    if IP in pkt:
+        return "IPv4"
+    if Ether in pkt:
+        return "Ethernet"
+    return "DESCONHECIDO"
+
+
+def escrever_log(texto):
+    with open("../data/log.txt", "a") as f:
+        f.write(texto + "\n")
+
+
+
+# -----------------------------
+#   CALLBACK DO SNIFFER
+# -----------------------------
+def processar_pacote(pkt, mode):
+    timestamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    iface = "default"
+
+    proto = identificar_protocolo(pkt)
+
+    # -----------------------------
+    #   CASO ESPECIAL: ICMP
+    # -----------------------------
+    if proto == "ICMP":
+        icmp_pkt = parse_icmp(pkt, timestamp, iface)
+        if mode == "live" or mode == "livelog":
+            icmp_pkt.imprimir()
+
+        if mode == "log" or mode == "livelog":
+            escrever_log(icmp_pkt.formatar())
+        
+        return
+        
+        
+
+    # -----------------------------
+    #   OUTROS PROTOCOLOS (NORMAL)
+    # -----------------------------
+    
+    if mode == "live" or mode == "livelog":
+        print(pkt.summary())
+    if mode == "log" or mode == "livelog":
+        escrever_log(pkt.summary())
+    
+
+
+# -----------------------------
+#   MAIN
+# -----------------------------
+
+
+#Como testar: 
+# Numa topologia da máquina virtual abrem dois terminais no pc onde vão querer usar o sniffer. Num deles dao cd ate á src e usam o comando python3 sniffer.py --live ou python3 sniffer.py --log ou python3 sniffer.py --livelog. No outro terminal, usam o comando ping <ip> ou traceroute -I <ip> para gerar trafego ICMP que sera capturado pelo sniffer. Apenas existe tratamento especial para pacotes ICMP, tem um modo de apresentação diferente e quando terminam o sniffer ele imprime algumas estatisticas, todos os pacotes de outros protocolos sao apresentados no modo da biblioteca.
+
+
+
+
+def main():
+    args = parse_args()
+
+    if not args.live and not args.log and not args.livelog:
+        print("Tens de escolher o modo --live, --log ou --livelog.")
+        return
+    
+    if args.live: 
+        mode = "live"
+    elif args.log:
+        mode = "log"
+    elif args.livelog:
+        mode = "livelog"
+
+    print("A capturar pacotes... CTRL+C para parar")
+
+    try:
+        sniff(
+            store=False,
+            prn=lambda pkt: processar_pacote(pkt, mode), 
+        )
+
+    except KeyboardInterrupt:
+        print("\nInterrompido pelo utilizador.")
+
+    finally:
+        print("\nSniffer terminado.")
+        icmp_stats.resumo()
+    
+    
+
+
+if __name__ == "__main__":
+    main()
+
+
