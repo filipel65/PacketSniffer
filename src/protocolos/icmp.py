@@ -1,16 +1,33 @@
-import datetime
-from email.mime import base
 import time
-from scapy.all import sniff, Ether, IP, ICMP
+import threading
+from scapy.all import Ether, IP, ICMP
 
+# ============================
+#   Tabelas de Estado ICMP
+# ============================
+
+# Echo Requests pendentes
+# chave = (id, seq, src_ip, dst_ip)
 icmp_requests = {}
+
+# Erros ICMP capturados (não associados a nenhum request específico)
+# lista de tuplos (type, code)
+icmp_error_pool = []
+
+# Timeout para considerar request perdido (segundos)
+REQUEST_TIMEOUT = 3.0
+
+
+# ============================
+#   Classe ICMPPacket
+# ============================
 
 class ICMPPacket:
     def __init__(self, timestamp, iface, src_mac, dst_mac,
                  src_ip, dst_ip, length, icmp_type, icmp_code,
                  checksum, identifier, sequence, payload_size,
-                 ttl, ip_flags, description, rtt = None):
-        
+                 ttl, ip_flags, description, rtt=None):
+
         self.timestamp = timestamp
         self.iface = iface
         self.src_mac = src_mac
@@ -19,7 +36,6 @@ class ICMPPacket:
         self.dst_ip = dst_ip
         self.length = length
 
-        # ICMP-specific
         self.type = icmp_type
         self.code = icmp_code
         self.checksum = checksum
@@ -33,10 +49,10 @@ class ICMPPacket:
 
     def formatar(self):
         base = (
-        f"[{self.timestamp}][{self.description}]"
-        f"IP {self.src_ip} -> {self.dst_ip} "
-        f"id={self.identifier} seq={self.sequence} "
-        f"ttl={self.ttl} payload={self.payload_size}B "
+            f"[{self.timestamp}][{self.description}] "
+            f"IP {self.src_ip} -> {self.dst_ip} "
+            f"id={self.identifier} seq={self.sequence} "
+            f"ttl={self.ttl} payload={self.payload_size}B "
         )
         if self.rtt is not None:
             base += f"RTT={self.rtt:.2f} ms"
@@ -44,16 +60,19 @@ class ICMPPacket:
 
     def imprimir(self):
         print(self.formatar())
-        
 
-        
+
+# ============================
+#   Estatísticas ICMP
+# ============================
 
 class ICMPStats:
     def __init__(self):
         self.requests = 0
         self.replies = 0
         self.errors = 0
-        self.rtts = []  # lista de RTTs em ms
+        self.rtts = []
+        self.lost = 0   # <--- apenas perdas reais (sem erro ICMP)
 
     def registar_request(self):
         self.requests += 1
@@ -62,12 +81,18 @@ class ICMPStats:
         self.replies += 1
         if rtt is not None:
             self.rtts.append(rtt)
-    
 
     def registar_erro(self):
         self.errors += 1
 
+    def registar_perda(self):   # <--- só usado quando NÃO há erro ICMP
+        self.lost += 1
+
     def resumo(self):
+        if self.requests > 0:
+            perda = (self.lost / self.requests) * 100
+        else:
+            perda = 0
 
         if self.rtts:
             rtt_min = min(self.rtts)
@@ -80,6 +105,8 @@ class ICMPStats:
         print(f"Requests: {self.requests}")
         print(f"Replies: {self.replies}")
         print(f"Erros ICMP: {self.errors}")
+        print(f"Perdas confirmadas: {self.lost}")
+        print(f"Perda: {perda:.2f}%")
 
         if rtt_min is not None:
             print(f"RTT mínimo: {rtt_min:.2f} ms")
@@ -88,40 +115,88 @@ class ICMPStats:
         else:
             print("Sem RTTs registados.")
 
+
 icmp_stats = ICMPStats()
 
+
+# ============================
+#   Thread de Timeouts
+# ============================
+
+def timeout_thread():
+    while True:
+        agora = time.time()
+        expirados = []
+
+        # Encontrar requests expirados
+        for chave, t0 in list(icmp_requests.items()):
+            if agora - t0 > REQUEST_TIMEOUT:
+                expirados.append(chave)
+
+        # Processar expirados
+        for chave in expirados:
+            id_, seq, src, dst = chave
+
+            print(f"[INFO] Echo Request para {dst} expirou sem resposta.")
+
+            # Se houver erros ICMP disponíveis, associamos um
+            if icmp_error_pool:
+                etype, ecode = icmp_error_pool.pop(0)
+
+                if etype == 11:
+                    print("       Possível causa: TTL excedido (Time Exceeded)")
+                elif etype == 3:
+                    if ecode == 0:
+                        print("       Possível causa: Network Unreachable")
+                    elif ecode == 1:
+                        print("       Possível causa: Host Unreachable")
+                    elif ecode == 10:
+                        print("       Possível causa: Administratively Prohibited (Firewall)")
+                    elif ecode == 4:
+                        print("       Possível causa: Fragmentation Needed (MTU insuficiente)")
+                    else:
+                        print(f"       ICMP Destination Unreachable (code={ecode})")
+
+                # ❗ NÃO conta como perda — erro explícito
+            else:
+                print("       Possível perda de pacote ou destino inacessível.")
+                icmp_stats.registar_perda()   # <--- só aqui conta como perda
+
+            # Remover request expirado
+            del icmp_requests[chave]
+
+        time.sleep(0.2)
+
+
+# Iniciar thread
+threading.Thread(target=timeout_thread, daemon=True).start()
+
+
+# ============================
+#   Função principal: parse_icmp
+# ============================
 
 def parse_icmp(pkt, timestamp, iface):
     icmp = pkt[ICMP]
     ip = pkt[IP]
-    
+
     icmp_type = icmp.type
     icmp_code = icmp.code
     identifier = getattr(icmp, "id", None)
     sequence = getattr(icmp, "seq", None)
     payload_size = len(icmp.payload.original) if hasattr(icmp.payload, "original") else 0
 
-
-    # Identificar tipo de mensagem
-    if icmp.type == 8 and icmp.code == 0:
-        
+    # Descrição humana
+    if icmp_type == 8:
         desc = "ICMP Echo Request"
-        icmp_stats.registar_request()
-    
-    elif icmp.type == 0 and icmp.code == 0:
+    elif icmp_type == 0:
         desc = "ICMP Echo Reply"
-    
-
-    elif icmp.type == 3:
-        desc = f"Destination Unreachable (code={icmp.code})"
-        icmp_stats.registar_erro()
-    elif icmp.type == 11:
-        desc = "Time Exceeded"
-        icmp_stats.registar_erro()
+    elif icmp_type == 11:
+        desc = "ICMP Time Exceeded"
+    elif icmp_type == 3:
+        desc = f"ICMP Destination Unreachable (code={icmp_code})"
     else:
-        desc = f"ICMP type={icmp.type} code={icmp.code}"
-
-    payload_size = len(icmp.payload.original) if hasattr(icmp.payload, "original") else 0
+        desc = f"ICMP type={icmp_type} code={icmp_code}"
 
     pkt_obj = ICMPPacket(
         timestamp=timestamp,
@@ -131,34 +206,48 @@ def parse_icmp(pkt, timestamp, iface):
         src_ip=ip.src,
         dst_ip=ip.dst,
         length=len(pkt),
-        icmp_type=icmp.type,
-        icmp_code=icmp.code,
+        icmp_type=icmp_type,
+        icmp_code=icmp_code,
         checksum=icmp.chksum,
-        identifier=getattr(icmp, "id", None),
-        sequence=getattr(icmp, "seq", None),
+        identifier=identifier,
+        sequence=sequence,
         payload_size=payload_size,
         ttl=ip.ttl,
         ip_flags=ip.flags,
         description=desc
     )
-    # Guardar Echo Request
-    if icmp_type == 8 and icmp_code == 0:
+
+    # ============================
+    #   Echo Request
+    # ============================
+
+    if icmp_type == 8:
         chave = (identifier, sequence, ip.src, ip.dst)
         icmp_requests[chave] = time.time()
+        icmp_stats.registar_request()
 
-    # Associar Echo Reply ao Request
-    if icmp_type == 0 and icmp_code == 0:
+    # ============================
+    #   Echo Reply
+    # ============================
+
+    elif icmp_type == 0:
         chave = (identifier, sequence, ip.dst, ip.src)
 
         if chave in icmp_requests:
             rtt = (time.time() - icmp_requests[chave]) * 1000
             pkt_obj.rtt = rtt
-
             icmp_stats.registar_reply(rtt)
 
             del icmp_requests[chave]
         else:
-            # Reply sem request correspondente
             icmp_stats.registar_reply(None)
+
+    # ============================
+    #   ICMP Errors
+    # ============================
+
+    elif icmp_type in (3, 11):
+        icmp_stats.registar_erro()
+        icmp_error_pool.append((icmp_type, icmp_code))
 
     return pkt_obj

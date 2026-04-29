@@ -1,3 +1,0 @@
-
-Ether / IPv6 / UDP / mDNS Qry b'_ipps._tcp.local.'
-Ether / IPv6 / ICMPv6ND_RS / ICMPv6 Neighbor Discovery Option - Source Link-Layer Address c6:7d:43:d8:af:78
