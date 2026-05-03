@@ -3,6 +3,7 @@ import argparse
 import datetime
 from scapy.all import sniff, Ether, IP, ICMP
 from protocolos.icmp import *
+from protocolos.ipv4 import * 
 
 
 # -----------------------------
@@ -57,7 +58,18 @@ def processar_pacote(pkt, mode):
         
         return
         
-        
+    # -----------------------------
+    #   CASO ESPECIAL: IPV4
+    # -----------------------------
+    elif proto == "IPv4":
+        ipv4_pkt = parse_ipv4(pkt, timestamp, iface)
+        if mode in ["live", "livelog"]:
+            ipv4_pkt.imprimir()
+
+        if mode in ["log", "livelog"]:
+            escrever_log(ipv4_pkt.formatar())
+
+        return 
 
     # -----------------------------
     #   OUTROS PROTOCOLOS (NORMAL)
