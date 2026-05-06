@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 import argparse
 import datetime
-from scapy.all import sniff, Ether, IP, ICMP
+from scapy.all import sniff, Ether, IP, ICMP, ARP
 from protocolos.icmp import *
-from protocolos.ipv4 import * 
+from protocolos.ipv4 import *
+from protocolos.arp import *
 
 
 # -----------------------------
@@ -23,6 +24,8 @@ def parse_args():
 def identificar_protocolo(pkt):
     if ICMP in pkt:
         return "ICMP"
+    if ARP in pkt:
+        return "ARP"
     if IP in pkt:
         return "IPv4"
     if Ether in pkt:
@@ -33,7 +36,6 @@ def identificar_protocolo(pkt):
 def escrever_log(texto):
     with open("../data/log.txt", "a") as f:
         f.write(texto + "\n")
-
 
 
 # -----------------------------
@@ -52,12 +54,21 @@ def processar_pacote(pkt, mode):
         icmp_pkt = parse_icmp(pkt, timestamp, iface)
         if mode == "live" or mode == "livelog":
             icmp_pkt.imprimir()
-
         if mode == "log" or mode == "livelog":
             escrever_log(icmp_pkt.formatar())
-        
         return
-        
+
+    # -----------------------------
+    #   CASO ESPECIAL: ARP
+    # -----------------------------
+    elif proto == "ARP":
+        arp_pkt = parse_arp(pkt, timestamp, iface)
+        if mode in ["live", "livelog"]:
+            arp_pkt.imprimir()
+        if mode in ["log", "livelog"]:
+            escrever_log(arp_pkt.formatar())
+        return
+
     # -----------------------------
     #   CASO ESPECIAL: IPV4
     # -----------------------------
@@ -65,33 +76,31 @@ def processar_pacote(pkt, mode):
         ipv4_pkt = parse_ipv4(pkt, timestamp, iface)
         if mode in ["live", "livelog"]:
             ipv4_pkt.imprimir()
-
         if mode in ["log", "livelog"]:
             escrever_log(ipv4_pkt.formatar())
-
-        return 
+        return
 
     # -----------------------------
     #   OUTROS PROTOCOLOS (NORMAL)
     # -----------------------------
-    
     if mode == "live" or mode == "livelog":
         print(pkt.summary())
     if mode == "log" or mode == "livelog":
         escrever_log(pkt.summary())
-    
 
 
 # -----------------------------
 #   MAIN
 # -----------------------------
 
-
-#Como testar: 
-# Numa topologia da máquina virtual abrem dois terminais no pc onde vão querer usar o sniffer. Num deles dao cd ate á src e usam o comando python3 sniffer.py --live ou python3 sniffer.py --log ou python3 sniffer.py --livelog. No outro terminal, usam o comando ping <ip> ou traceroute -I <ip> para gerar trafego ICMP que sera capturado pelo sniffer. Apenas existe tratamento especial para pacotes ICMP, tem um modo de apresentação diferente e quando terminam o sniffer ele imprime algumas estatisticas, todos os pacotes de outros protocolos sao apresentados no modo da biblioteca.
-
-
-
+# Como testar:
+# Numa topologia da máquina virtual abrem dois terminais no pc onde vão querer usar o sniffer.
+# Num deles dão cd até à src e usam o comando:
+#   python3 sniffer.py --live
+#   python3 sniffer.py --log
+#   python3 sniffer.py --livelog
+# No outro terminal, usam o comando ping <ip> ou traceroute -I <ip> para gerar tráfego ICMP,
+# ou qualquer atividade de rede para gerar tráfego ARP.
 
 def main():
     args = parse_args()
@@ -99,8 +108,8 @@ def main():
     if not args.live and not args.log and not args.livelog:
         print("Tens de escolher o modo --live, --log ou --livelog.")
         return
-    
-    if args.live: 
+
+    if args.live:
         mode = "live"
     elif args.log:
         mode = "log"
@@ -112,7 +121,7 @@ def main():
     try:
         sniff(
             store=False,
-            prn=lambda pkt: processar_pacote(pkt, mode), 
+            prn=lambda pkt: processar_pacote(pkt, mode),
         )
 
     except KeyboardInterrupt:
@@ -121,11 +130,8 @@ def main():
     finally:
         print("\nSniffer terminado.")
         icmp_stats.resumo()
-    
-    
+        arp_stats.resumo()
 
 
 if __name__ == "__main__":
     main()
-
-
