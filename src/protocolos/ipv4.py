@@ -1,6 +1,6 @@
 from scapy.all import IP, Ether
 
-# Protoclos IPV4 mais comuns !!! 
+# protocolos ipv4 mais comuns
 PROTOCOLOS_IPV4 = {
     1: "ICMP",
     2: "IGMP",
@@ -28,7 +28,7 @@ class IPv4Packet:
         self.frag = frag
         self.identification = identification
         
-        #Reusmo dos pacotes !!  
+        #resumo do conteudo 
         self.description = f"IPv4 (Carrega {self.proto_name})"
 
     def formatar(self):
@@ -42,14 +42,46 @@ class IPv4Packet:
     def imprimir(self):
         print(self.formatar())
 
+#Estatisticas ipv4
+class IPv4Stats:
+    def __init__(self):
+        self.total = 0
+        self.tcp = 0
+        self.udp = 0
+        self.icmp = 0
+        self.outros = 0
+
+    def registar_pacote(self, proto_name):
+        self.total += 1
+        if proto_name == "TCP":
+            self.tcp += 1
+        elif proto_name == "UDP":
+            self.udp += 1
+        elif proto_name == "ICMP":
+            self.icmp += 1
+        else:
+            self.outros += 1
+
+    def resumo(self):
+        if self.total > 0:
+            print("\n===== Estatísticas IPv4 =====")
+            print(f"Total de Pacotes IPv4: {self.total}")
+            print(f"  -> Carregavam TCP: {self.tcp}")
+            print(f"  -> Carregavam UDP: {self.udp}")
+            print(f"  -> Carregavam ICMP: {self.icmp}")
+            print(f"  -> Carregavam Outros: {self.outros}")
+
+
+ipv4_stats = IPv4Stats()
 
 def parse_ipv4(pkt, timestamp, iface):
     ip = pkt[IP]
     
-    # Para o caso de vir noutra coisa que nao Ethernet
+    # Extração de endereços MAC ----> Ethernet
     mac_src = pkt[Ether].src if Ether in pkt else "N/A"
     mac_dst = pkt[Ether].dst if Ether in pkt else "N/A"
 
+    # cria objeto do pacote
     pkt_obj = IPv4Packet(
         timestamp=timestamp,
         iface=iface,
@@ -64,5 +96,8 @@ def parse_ipv4(pkt, timestamp, iface):
         frag=ip.frag,
         identification=ip.id
     )
+    
+    # regista o pacote nas estatistcas
+    ipv4_stats.registar_pacote(pkt_obj.proto_name)
     
     return pkt_obj
