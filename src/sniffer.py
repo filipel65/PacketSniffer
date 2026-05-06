@@ -14,7 +14,7 @@ def parse_args():
     parser.add_argument("--live", action="store_true", help="Mostra pacotes em tempo real")
     parser.add_argument("--log", action="store_true", help="Guarda pacotes em log.txt")
     parser.add_argument("--livelog", action="store_true", help="Guarda pacotes em log.txt e mostra em tempo real")
-    parser.add_argument("--filter", type=str, default="", help="Filtro tipo icmp, ip...")
+    parser.add_argument("--filter", type=str, default="", help="Filtro tipo icmp, ip, arp...")
     return parser.parse_args()
 
 
@@ -110,7 +110,7 @@ def main():
 
     print("A capturar pacotes... CTRL+C para parar")
     if args.filter:
-        print("Filtro Ativo: {args.filter}")
+        print(f"Filtro Ativo: {args.filter}")
 
     try:
         sniff(
