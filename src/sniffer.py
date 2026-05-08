@@ -122,6 +122,9 @@ def main():
     elif args.livelog:
         mode = "livelog"
 
+    configurar_log(mode, escrever_log)
+    configurar_log_arp(mode, escrever_log)
+
     print("A capturar pacotes... CTRL+C para parar")
     if args.iface:
         print(f"Interface: {args.iface}")
@@ -142,7 +145,8 @@ def main():
     finally:
         print("\nSniffer terminado.")
         try:
-            icmp_stats.resumo()
+            if(args.filter == "" or "icmp" in args.filter.lower()):
+                icmp_stats.resumo()
         except NameError:
             pass
 

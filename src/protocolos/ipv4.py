@@ -37,7 +37,7 @@ class IPv4Packet:
         #devolve uma string bonita para imprimir
     def formatar(self):
         return (
-            f"[{self.timestamp}][{self.description}] "
+            f"[{self.timestamp}][{self.iface}][{self.description}] "
             f"MAC: {self.src_mac} -> {self.dst_mac} | "
             f"IP: {self.src_ip} -> {self.dst_ip} | "
             f"id={self.identification} ttl={self.ttl} len={self.length}B"

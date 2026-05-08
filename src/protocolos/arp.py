@@ -41,9 +41,10 @@ class ARPPacket:
 
     def formatar(self):
         return (
-            f"[{self.timestamp}][{self.description}] "
+            f"[{self.timestamp}][{self.iface}][{self.description}] "
+            f"MAC {self.src_mac} -> {self.dst_mac} | "
             f"{self.src_ip} ({self.hwsrc}) -> "
-            f"{self.dst_ip} ({self.hwdst}) "
+            f"{self.dst_ip} ({self.hwdst}) | "
             f"len={self.length}B"
         )
 
@@ -67,19 +68,43 @@ class ARPStats:
         self.replies += 1
 
     def resumo(self):
-        print("\n===== Estatísticas ARP =====")
-        print(f"Requests: {self.requests}")
-        print(f"Replies: {self.replies}")
+        _notificar_arp("\n===== Estatísticas ARP =====")
+        _notificar_arp(f"Requests: {self.requests}")
+        _notificar_arp(f"Replies: {self.replies}")
 
-        print("\n===== Tabela ARP Inferida =====")
+        _notificar_arp("\n===== Tabela ARP por Dispositivo =====")
         if arp_table:
-            for ip, mac in arp_table.items():
-                print(f"{ip}  →  {mac}")
+            for device_ip, mappings in arp_table.items():
+                _notificar_arp(f"\nDispositivo {device_ip}:")
+                if mappings:
+                    for ip, mac in mappings.items():
+                        _notificar_arp(f"  {ip}  →  {mac}")
+                else:
+                    _notificar_arp("  (sem mapeamentos aprendidos)")
         else:
-            print("Nenhum mapeamento aprendido.")
+            _notificar_arp("Nenhum dispositivo observado.")
 
 
 arp_stats = ARPStats()
+
+
+# ============================
+#   Sistema de Output ARP
+# ============================
+
+_arp_mode = "live"
+_arp_log_func = None
+
+def configurar_log_arp(mode, log_func):
+    global _arp_mode, _arp_log_func
+    _arp_mode = mode
+    _arp_log_func = log_func
+
+def _notificar_arp(msg):
+    if _arp_mode in ("live", "livelog"):
+        print(msg)
+    if _arp_mode in ("log", "livelog") and _arp_log_func:
+        _arp_log_func(msg)
 
 
 # ============================
@@ -118,7 +143,7 @@ def parse_arp(pkt, timestamp, iface):
     if op == 1:
         chave = (arp.psrc, arp.pdst)
         arp_requests.add(chave)
-        arp_table[arp.psrc] = arp.hwsrc  # aprende o remetente
+        arp_table.setdefault(arp.psrc, {})  # regista o dispositivo
         arp_stats.registar_request()
 
     # ============================
@@ -131,7 +156,7 @@ def parse_arp(pkt, timestamp, iface):
         if chave in arp_requests:
             arp_requests.discard(chave)  # remove do set, já não é necessário
 
-        arp_table[arp.psrc] = arp.hwsrc  # aprende o respondente
+        arp_table.setdefault(arp.pdst, {})[arp.psrc] = arp.hwsrc  # requester aprende o respondente
         arp_stats.registar_reply()
 
     return pkt_obj

@@ -19,6 +19,25 @@ REQUEST_TIMEOUT = 3.0
 
 
 # ============================
+#   Sistema de Output
+# ============================
+
+_mode = "live"
+_log_func = None
+
+def configurar_log(mode, log_func):
+    global _mode, _log_func
+    _mode = mode
+    _log_func = log_func
+
+def _notificar(msg):
+    if _mode in ("live", "livelog"):
+        print(msg)
+    if _mode in ("log", "livelog") and _log_func:
+        _log_func(msg)
+
+
+# ============================
 #   Classe ICMPPacket
 # ============================
 
@@ -49,13 +68,14 @@ class ICMPPacket:
 
     def formatar(self):
         base = (
-            f"[{self.timestamp}][{self.description}] "
-            f"IP {self.src_ip} -> {self.dst_ip} "
+            f"[{self.timestamp}][{self.iface}][{self.description}] "
+            f"MAC {self.src_mac} -> {self.dst_mac} | "
+            f"IP {self.src_ip} -> {self.dst_ip} | "
             f"id={self.identifier} seq={self.sequence} "
-            f"ttl={self.ttl} payload={self.payload_size}B "
+            f"ttl={self.ttl} len={self.length}B payload={self.payload_size}B"
         )
         if self.rtt is not None:
-            base += f"RTT={self.rtt:.2f} ms"
+            base += f" RTT={self.rtt:.2f} ms"
         return base
 
     def imprimir(self):
@@ -101,22 +121,26 @@ class ICMPStats:
         else:
             rtt_min = rtt_max = rtt_avg = None
 
-        print("\n===== Estatísticas ICMP =====")
-        print(f"Requests: {self.requests}")
-        print(f"Replies: {self.replies}")
-        print(f"Erros ICMP: {self.errors}")
-        print(f"Perdas confirmadas: {self.lost}")
-        print(f"Perda: {perda:.2f}%")
-
+        
+        #Por as estatisticas a ir para log
+        _notificar("\n===== Estatísticas ICMP =====")
+        _notificar(f"Requests: {self.requests}")
+        _notificar(f"Replies: {self.replies}")
+        _notificar(f"Erros ICMP: {self.errors}")
+        _notificar(f"Perdas confirmadas: {self.lost}")
+        _notificar(f"Perda: {perda:.2f}%")
         if rtt_min is not None:
-            print(f"RTT mínimo: {rtt_min:.2f} ms")
-            print(f"RTT máximo: {rtt_max:.2f} ms")
-            print(f"RTT médio: {rtt_avg:.2f} ms")
+            _notificar(f"RTT mínimo: {rtt_min:.2f} ms")
+            _notificar(f"RTT máximo: {rtt_max:.2f} ms")
+            _notificar(f"RTT médio: {rtt_avg:.2f} ms")
         else:
-            print("Sem RTTs registados.")
+            _notificar("Sem RTTs registados.")
 
 
 icmp_stats = ICMPStats()
+
+
+
 
 
 # ============================
@@ -137,29 +161,29 @@ def timeout_thread():
         for chave in expirados:
             id_, seq, src, dst = chave
 
-            print(f"[INFO] Echo Request para {dst} expirou sem resposta.")
+            _notificar(f"[INFO] Echo Request para {dst} expirou sem resposta.")
 
             # Se houver erros ICMP disponíveis, associamos um
             if icmp_error_pool:
                 etype, ecode = icmp_error_pool.pop(0)
 
                 if etype == 11:
-                    print("       Possível causa: TTL excedido (Time Exceeded)")
+                    _notificar("       Possível causa: TTL excedido (Time Exceeded)")
                 elif etype == 3:
                     if ecode == 0:
-                        print("       Possível causa: Network Unreachable")
+                        _notificar("       Possível causa: Network Unreachable")
                     elif ecode == 1:
-                        print("       Possível causa: Host Unreachable")
+                        _notificar("       Possível causa: Host Unreachable")
                     elif ecode == 10:
-                        print("       Possível causa: Administratively Prohibited (Firewall)")
+                        _notificar("       Possível causa: Administratively Prohibited (Firewall)")
                     elif ecode == 4:
-                        print("       Possível causa: Fragmentation Needed (MTU insuficiente)")
+                        _notificar("       Possível causa: Fragmentation Needed (MTU insuficiente)")
                     else:
-                        print(f"       ICMP Destination Unreachable (code={ecode})")
+                        _notificar(f"       ICMP Destination Unreachable (code={ecode})")
 
                 # ❗ NÃO conta como perda — erro explícito
             else:
-                print("       Possível perda de pacote ou destino inacessível.")
+                _notificar("       Possível perda de pacote ou destino inacessível.")
                 icmp_stats.registar_perda()   # <--- só aqui conta como perda
 
             # Remover request expirado
