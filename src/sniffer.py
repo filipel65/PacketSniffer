@@ -145,7 +145,8 @@ def main():
     finally:
         print("\nSniffer terminado.")
         try:
-            icmp_stats.resumo()
+            if(args.filter == "" or "icmp" in args.filter.lower()):
+                icmp_stats.resumo()
         except NameError:
             pass
 
