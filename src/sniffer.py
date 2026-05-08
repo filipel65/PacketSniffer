@@ -53,6 +53,10 @@ def processar_pacote(pkt, mode):
     #   CASO ESPECIAL: ICMP
     # -----------------------------
     if proto == "ICMP":
+        try:
+            ipv4_stats.registar_pacote("ICMP")
+        except NameError:
+            pass
         icmp_pkt = parse_icmp(pkt, timestamp, iface)
         if mode == "live" or mode == "livelog":
             icmp_pkt.imprimir()
@@ -141,7 +145,7 @@ def main():
             icmp_stats.resumo()
         except NameError:
             pass
-        
+
         try:
             arp_stats.resumo()
         except NameError:
