@@ -152,7 +152,7 @@ def main():
             pass
             
         try:
-            ipv4_stats.resumo()
+            ipv4_stats.resumo(mode)
         except NameError:
             pass
 
