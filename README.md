@@ -277,11 +277,54 @@ Exemplos:
 
 ## ARP
 
-O módulo ARP:
+O protocolo ARP (*Address Resolution Protocol*) é responsável por mapear endereços IP em endereços MAC na rede local. A troca característica é composta por dois passos:
 
-- identifica pedidos e respostas ARP,
-- mostra IP ↔ MAC,
-- gera estatísticas ARP.
+1. **ARP Request** — emitido em broadcast, pergunta "quem tem o IP X?"
+2. **ARP Reply** — resposta unicast do dono do IP, indicando o seu MAC
+
+O sniffer identifica e distingue estas duas operações, associando cada Reply ao Request correspondente e construindo uma tabela IP → MAC aprendida durante a captura.
+
+### Campos capturados
+
+- Timestamp
+- Interface
+- Operação (Request / Reply)
+- MAC Ethernet origem e destino
+- IP e MAC ARP origem e destino
+- Tamanho do pacote
+
+### Exemplo de output
+
+```
+[2026-05-08 10:00:00][eth0][ARP Request (who has 10.0.0.2? tell 10.0.0.1)] MAC aa:bb:cc:dd:ee:ff -> ff:ff:ff:ff:ff:ff | 10.0.0.1 (aa:bb:cc:dd:ee:ff) -> 10.0.0.2 (00:00:00:00:00:00) | len=42B
+[2026-05-08 10:00:00][eth0][ARP Reply (10.0.0.2 is at 11:22:33:44:55:66)] MAC 11:22:33:44:55:66 -> aa:bb:cc:dd:ee:ff | 10.0.0.2 (11:22:33:44:55:66) -> 10.0.0.1 (aa:bb:cc:dd:ee:ff) | len=42B
+```
+
+### Capturar apenas ARP
+
+```bash
+sudo python3 sniffer.py --live --filter "arp"
+```
+
+### Estatísticas no final da captura
+
+```
+===== Estatísticas ARP =====
+Requests: 3
+Replies: 3
+
+===== Tabela ARP Inferida =====
+10.0.0.1  →  aa:bb:cc:dd:ee:ff
+10.0.0.2  →  11:22:33:44:55:66
+```
+
+### Gerar tráfego ARP
+
+Qualquer `ping` para um host na rede local desencadeia automaticamente trocas ARP:
+
+```bash
+ping 10.0.0.2
+```
 
 ---
 
