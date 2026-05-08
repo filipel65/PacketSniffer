@@ -143,7 +143,7 @@ def parse_arp(pkt, timestamp, iface):
     if op == 1:
         chave = (arp.psrc, arp.pdst)
         arp_requests.add(chave)
-        arp_table[arp.psrc] = arp.hwsrc  # aprende o remetente
+        arp_table.setdefault(arp.psrc, {})  # regista o dispositivo
         arp_stats.registar_request()
 
     # ============================
@@ -156,7 +156,7 @@ def parse_arp(pkt, timestamp, iface):
         if chave in arp_requests:
             arp_requests.discard(chave)  # remove do set, já não é necessário
 
-        arp_table[arp.psrc] = arp.hwsrc  # aprende o respondente
+        arp_table.setdefault(arp.pdst, {})[arp.psrc] = arp.hwsrc  # requester aprende o respondente
         arp_stats.registar_reply()
 
     return pkt_obj
