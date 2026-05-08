@@ -185,30 +185,13 @@ python3 sniffer.py --live --filter "port 80"
 
 # Como Selecionar a Interface de Rede
 
-Atualmente o sniffer utiliza a interface padrão do sistema operativo.
+O sniffer suporta a seleção de interface via argumento `--iface`:
 
-No ficheiro `sniffer.py`, a captura é iniciada com:
-
-```python
-sniff(
-    filter=args.filter,
-    store=False,
-    prn=lambda pkt: processar_pacote(pkt, mode),
-)
+```bash
+sudo python3 sniffer.py --live --iface eth0
 ```
 
-Para escolher uma interface específica, pode ser adicionada a opção `iface`.
-
-Exemplo:
-
-```python
-sniff(
-    iface="eth0",
-    filter=args.filter,
-    store=False,
-    prn=lambda pkt: processar_pacote(pkt, mode),
-)
-```
+Se omitido, captura em todas as interfaces disponíveis.
 
 ---
 
@@ -405,7 +388,6 @@ arp -a
 
 # Possíveis Melhorias Futuras
 
-- Seleção de interface via argumento CLI
 - Exportação para `.pcap`
 - Interface gráfica
 - Suporte TCP/UDP
