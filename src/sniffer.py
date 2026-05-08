@@ -123,6 +123,7 @@ def main():
         mode = "livelog"
 
     configurar_log(mode, escrever_log)
+    configurar_log_arp(mode, escrever_log)
 
     print("A capturar pacotes... CTRL+C para parar")
     if args.iface:

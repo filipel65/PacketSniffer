@@ -68,19 +68,43 @@ class ARPStats:
         self.replies += 1
 
     def resumo(self):
-        print("\n===== Estatísticas ARP =====")
-        print(f"Requests: {self.requests}")
-        print(f"Replies: {self.replies}")
+        _notificar_arp("\n===== Estatísticas ARP =====")
+        _notificar_arp(f"Requests: {self.requests}")
+        _notificar_arp(f"Replies: {self.replies}")
 
-        print("\n===== Tabela ARP Inferida =====")
+        _notificar_arp("\n===== Tabela ARP por Dispositivo =====")
         if arp_table:
-            for ip, mac in arp_table.items():
-                print(f"{ip}  →  {mac}")
+            for device_ip, mappings in arp_table.items():
+                _notificar_arp(f"\nDispositivo {device_ip}:")
+                if mappings:
+                    for ip, mac in mappings.items():
+                        _notificar_arp(f"  {ip}  →  {mac}")
+                else:
+                    _notificar_arp("  (sem mapeamentos aprendidos)")
         else:
-            print("Nenhum mapeamento aprendido.")
+            _notificar_arp("Nenhum dispositivo observado.")
 
 
 arp_stats = ARPStats()
+
+
+# ============================
+#   Sistema de Output ARP
+# ============================
+
+_arp_mode = "live"
+_arp_log_func = None
+
+def configurar_log_arp(mode, log_func):
+    global _arp_mode, _arp_log_func
+    _arp_mode = mode
+    _arp_log_func = log_func
+
+def _notificar_arp(msg):
+    if _arp_mode in ("live", "livelog"):
+        print(msg)
+    if _arp_mode in ("log", "livelog") and _arp_log_func:
+        _arp_log_func(msg)
 
 
 # ============================
