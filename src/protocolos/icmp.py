@@ -19,6 +19,25 @@ REQUEST_TIMEOUT = 3.0
 
 
 # ============================
+#   Sistema de Output
+# ============================
+
+_mode = "live"
+_log_func = None
+
+def configurar_log(mode, log_func):
+    global _mode, _log_func
+    _mode = mode
+    _log_func = log_func
+
+def _notificar(msg):
+    if _mode in ("live", "livelog"):
+        print(msg)
+    if _mode in ("log", "livelog") and _log_func:
+        _log_func(msg)
+
+
+# ============================
 #   Classe ICMPPacket
 # ============================
 
@@ -102,41 +121,26 @@ class ICMPStats:
         else:
             rtt_min = rtt_max = rtt_avg = None
 
-        print("\n===== Estatísticas ICMP =====")
-        print(f"Requests: {self.requests}")
-        print(f"Replies: {self.replies}")
-        print(f"Erros ICMP: {self.errors}")
-        print(f"Perdas confirmadas: {self.lost}")
-        print(f"Perda: {perda:.2f}%")
-
+        
+        #Por as estatisticas a ir para log
+        _notificar("\n===== Estatísticas ICMP =====")
+        _notificar(f"Requests: {self.requests}")
+        _notificar(f"Replies: {self.replies}")
+        _notificar(f"Erros ICMP: {self.errors}")
+        _notificar(f"Perdas confirmadas: {self.lost}")
+        _notificar(f"Perda: {perda:.2f}%")
         if rtt_min is not None:
-            print(f"RTT mínimo: {rtt_min:.2f} ms")
-            print(f"RTT máximo: {rtt_max:.2f} ms")
-            print(f"RTT médio: {rtt_avg:.2f} ms")
+            _notificar(f"RTT mínimo: {rtt_min:.2f} ms")
+            _notificar(f"RTT máximo: {rtt_max:.2f} ms")
+            _notificar(f"RTT médio: {rtt_avg:.2f} ms")
         else:
-            print("Sem RTTs registados.")
+            _notificar("Sem RTTs registados.")
 
 
 icmp_stats = ICMPStats()
 
 
-# ============================
-#   Sistema de Output
-# ============================
 
-_mode = "live"
-_log_func = None
-
-def configurar_log(mode, log_func):
-    global _mode, _log_func
-    _mode = mode
-    _log_func = log_func
-
-def _notificar(msg):
-    if _mode in ("live", "livelog"):
-        print(msg)
-    if _mode in ("log", "livelog") and _log_func:
-        _log_func(msg)
 
 
 # ============================
