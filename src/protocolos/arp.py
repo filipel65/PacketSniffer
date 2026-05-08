@@ -41,9 +41,10 @@ class ARPPacket:
 
     def formatar(self):
         return (
-            f"[{self.timestamp}][{self.description}] "
+            f"[{self.timestamp}][{self.iface}][{self.description}] "
+            f"MAC {self.src_mac} -> {self.dst_mac} | "
             f"{self.src_ip} ({self.hwsrc}) -> "
-            f"{self.dst_ip} ({self.hwdst}) "
+            f"{self.dst_ip} ({self.hwdst}) | "
             f"len={self.length}B"
         )
 
