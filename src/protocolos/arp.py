@@ -157,6 +157,7 @@ def parse_arp(pkt, timestamp, iface):
             arp_requests.discard(chave)  # remove do set, já não é necessário
 
         arp_table.setdefault(arp.pdst, {})[arp.psrc] = arp.hwsrc  # requester aprende o respondente
+        arp_table.setdefault(arp.psrc, {})[arp.pdst] = arp.hwdst  # respondente aprende o requester
         arp_stats.registar_reply()
 
     return pkt_obj
