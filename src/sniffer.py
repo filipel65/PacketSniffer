@@ -16,6 +16,7 @@ def parse_args():
     parser.add_argument("--log", action="store_true", help="Guarda pacotes em log.txt")
     parser.add_argument("--livelog", action="store_true", help="Guarda pacotes em log.txt e mostra em tempo real")
     parser.add_argument("--filter", type=str, default="", help="Filtro tipo icmp, ip, arp...")
+    parser.add_argument("--iface", type=str, default=None, help="Interface de rede (ex: eth0, wlan0). Omitir para capturar em todas.")
     return parser.parse_args()
 
 
@@ -44,7 +45,7 @@ def escrever_log(texto):
 # -----------------------------
 def processar_pacote(pkt, mode):
     timestamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    iface = "default"
+    iface = getattr(pkt, "sniffed_on", "unknown")
 
     proto = identificar_protocolo(pkt)
 
@@ -118,12 +119,15 @@ def main():
         mode = "livelog"
 
     print("A capturar pacotes... CTRL+C para parar")
+    if args.iface:
+        print(f"Interface: {args.iface}")
     if args.filter:
         print(f"Filtro Ativo: {args.filter}")
 
     try:
         sniff(
-            filter=args.filter, 
+            iface=args.iface,
+            filter=args.filter,
             store=False,
             prn=lambda pkt: processar_pacote(pkt, mode),
         )
